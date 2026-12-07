@@ -686,3 +686,34 @@ The table is a judgment that sums up the sections, not a computed result.
 
 Written for numpy 2.4, scipy 1.18, scikit-learn 1.9, pandas 3.0 and matplotlib 3.11. Seconds on any
 CPU.
+
+## Imputation
+
+| Notebook | Topic | Colab |
+|---|---|---|
+| [tensor_double_decomposition](notebooks/imputation/tensor_double_decomposition.ipynb) | What the two-stage Tucker completion of an MDPI review reduces to, whether its Table 3 gains carry over to electricity load, and whether a fourth mode over channels beats a regression on them | [open](https://colab.research.google.com/github/firefly1248/demo-notebooks/blob/main/notebooks/imputation/tensor_double_decomposition.ipynb) |
+
+### tensor_double_decomposition
+
+Caiafa et al. (Appl. Sci. 2020, 10, 8481) fill bursts in a cyclic sensor series with Tucker(4,6,1)
+followed by Tucker(4,7,7). Once the ranks are capped at what the tensor can carry, the first stage is a
+rank-4 hour x day matrix scaled by one number per week and the second is a rank-4 SVD of the
+hour x (day, week) unfolding, and the tensor and matrix forms agree to 5e-9 of the frame mean on all
+768 frames. tensorly 0.10.0 accepts rank (4,7,7) on a 3-week tensor and returns a decomposition with
+relative error 1.0 instead of raising, and its stopping rule ends early where two singular values are
+close, so every Tucker fit here runs a fixed 1000 iterations.
+
+On hourly load of 48 UCI 321 clients, with 8 h and 17 h bursts in 7-week frames, the double
+decomposition beats the single one by 48% and 80% in median per-burst MSE (the review: 30% and 24%),
+because the single decomposition mostly returns its linear starting fill. Against a forward-and-backward
+AR(24) predictor and a weekly profile with a local level, the gain is not established at any of the
+four frame and burst sizes, and on 3-week frames with 17 h bursts the profile is better by 31%.
+Dropping the offset correction, which the review does not define, lowers the mean error everywhere and
+turns one of those verdicts into a gain. With 5 of 24 channels out for the same day and 20% of their
+history left, a 4-D Tucker fit over channels is 15% worse in MAE than a ridge regression on the visible
+channels (13% with 90% left), although it beats a per-channel 3-D fit by 38%.
+
+![double vs single decomposition and the 4-D tensor vs a regression on channels](figures/imputation/tensor_double_decomposition.png)
+
+Written for tensorly 0.10.0, numpy 2.5, pandas 3.1, scikit-learn 1.9 and matplotlib 3.11. About 11
+minutes on a laptop CPU; a free Colab CPU is slower.
