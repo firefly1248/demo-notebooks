@@ -705,15 +705,16 @@ rank (4,7,7) on a 3-week tensor and returns a decomposition with relative error 
 and its stopping rule ends early where two singular values are close, so every Tucker fit here runs a
 fixed 1000 iterations.
 
-On hourly load of 48 UCI 321 clients, with 8 h and 17 h bursts in 7-week frames, the double
-decomposition beats the single one by 48% and 80% in median per-burst MSE (the review: 30% and 24%),
-because the single decomposition mostly returns its linear starting fill. Against a forward-and-backward
-AR(24) predictor and a weekly profile with a local level, the gain is not established at any of the four
-frame and burst sizes, and on 3-week frames with 17 h bursts the profile is better by 31%. Dropping the
-offset correction lowers the mean error everywhere and turns one of those verdicts into a gain. With 5
-of 24 channels out for the same day and 20% of their history left, a 4-D Tucker fit over channels is 15%
-worse in MAE than a ridge regression on the visible channels (13% with 90% left), although it beats a
-per-channel 3-D fit by 38%.
+On hourly load of 48 clients of UCI dataset 321, with 8 h and 17 h bursts in 7-week frames, the double
+decomposition beats the single one by 48% and 80% in median per-burst MSE, and by 54% and 62% on the
+review's measure, the ratio of mean MSE, against its 30% and 24%; likely because the single
+decomposition keeps much of its linear starting fill. Against a forward-and-backward AR(24) predictor and
+a weekly profile with a local level, the gain is not established at any of the four frame and burst
+sizes, and on 3-week frames with 17 h bursts the double decomposition's error is 31% above the
+profile's. Dropping the final offset correction, a declared check, lowers the mean error everywhere and
+turns one of those verdicts into a gain. With 5 of 24 channels out for the same day and 20% of their
+history left, a 4-D Tucker fit over channels is 15% worse in MAE than a ridge regression on the visible
+channels (13% with 90% left), although it beats a per-channel 3-D fit by 38%.
 
 ![double vs single decomposition and the 4-D tensor vs a regression on channels](figures/imputation/tensor_double_decomposition.png)
 
@@ -724,16 +725,21 @@ minutes on a laptop CPU; a free Colab CPU is slower.
 
 The same 192 bursts as tensor_double_decomposition, with the scheme taken apart. Stage 1 alone comes
 within 7% of both stages, and with stage 1 replaced by a rank-4 mean week times one number per week the
-result matches both stages to 0.3%. So the gain over the single decomposition comes from the constrained
-first stage, not from the tensor; applying the single decomposition twice lowers its error by 12% at 8
-hours. By the declared rule this explanation is not resolved on MSE at either burst length, and
-confirmed at 17 h on MAE. The two offset corrections cost about the same. After Holm over 32 contrasts,
-dropping them gives a gain over the AR(24) predictor in one cell, on MSE only, and never over the weekly
-profile; the source's exact correction formula changes none of 38 verdicts. Stage 2 stops being a matrix
-model from 11-week frames if its rank is read as (4,7,7), and stays one up to 21 weeks if read as
-(4,7,W). tensorly needs `tol` 1e-14 for the two forms to agree to 1e-5 of the frame mean; at its default
-1e-4 they differ by up to 28%. At the native 15-minute step the signs hold, and the 8 h gain of the
-double decomposition over the single one halves.
+median per-burst error matches both stages' to 0.3%; that the tensor form plays no part is the first
+notebook's identity check. So the gain over the single decomposition likely comes from the constrained
+first stage; applying the single decomposition twice lowers its error by 12% at 8 hours. By the declared
+rule this explanation is not resolved on MSE at either burst length, and confirmed at 17 h on MAE. The
+two offset corrections cost about the same. After Holm over 32 contrasts, dropping the final one or both
+gives a gain over the AR(24) predictor in one cell, on MSE only (the second variant was added after the
+first run, so it is a lead), and never over the weekly profile; the source's exact correction formula
+changes none of 38 verdicts. A later post hoc check suggests that the second fit lowers the error of stage 1 by 4% to 12%,
+and that on 7-week frames its final correction takes that back (+19% at 8 h, +9% at 17 h); 6 of its 8
+intervals are undetermined. Stage 2 stops being a matrix model on the 11- to 21-week frames tried if its
+rank is read as (4,7,7), and stays one up to 21 weeks if read as (4,7,W). Of the tolerances tried,
+tensorly needs `tol` 1e-14 for the two forms to agree to 1e-5 of the frame mean; at its default 1e-4,
+even with 1000 iterations, they differ by up to 28%. At the native 15-minute step the signs hold; the
+median 8 h gain of the double decomposition over the single one halves, and on the review's measure it
+shrinks from 54% to 37%. On MAE the double decomposition still beats the single one, by 31% at 8 h.
 
 Per-burst contrasts: [results_ablations.csv](results/imputation/tensor_ablations/results_ablations.csv).
 Written for tensorly 0.10.0, numpy 2.5, pandas 3.1 and joblib 1.6. About an hour of CPU time, spread
