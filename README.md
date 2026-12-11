@@ -285,8 +285,8 @@ About a minute on a free Colab CPU.
 
 ### catboost_quantile_multiquantile_cqr
 
-The same 90% band built three ways — two separate `Quantile` models, `MultiQuantile` on the outer
-pair, and `MultiQuantile` on ten levels — across the three datasets from the conformalized quantile
+The same 90% band built three ways (two separate `Quantile` models, `MultiQuantile` on the outer
+pair, and `MultiQuantile` on ten levels) across the three datasets from the conformalized quantile
 regression paper, at three hyperparameter settings and eight seeds.
 
 None of the 27 seed-averaged raw bands reached the level it claimed; they run from 55.6% to 89.8%.
@@ -502,7 +502,7 @@ against about 10% for everything else.
 
 Two interventions follow. Putting rows back into the hole cuts the error there by a factor of eight,
 three quarters of it from the first 5% of rows, but the interval width falls and then drifts back up
-to slightly above the width outside — the excess from thin coverage goes away and a floor remains.
+to slightly above the width outside: the excess from thin coverage goes away and a floor remains.
 
 ![putting the hole's rows back](figures/uncertainty/uncertainty_fill_sweep.png)
 
@@ -525,7 +525,7 @@ held fixed, so every bit of movement comes from the data rather than from the fi
 
 Over twenty-four pairs of weeks the median customer's score moves 0.042 with nothing about them
 changed, and 43% move at least the five points the exercise set out to explain. The mean Venn-Abers
-width across the same customers is 0.008 — the 95th percentile of the noise is eighteen times it.
+width across the same customers is 0.008, and the 95th percentile of the noise is eighteen times it.
 That is not a defect in Venn-Abers: it describes the mapping from score to probability, not how far
 the score itself moves when the model is refit, and the fitted model is an input to it.
 
@@ -534,7 +534,7 @@ the score itself moves when the model is refit, and the fitted model is an input
 Three levers, each scored on the floor and on what it buys at a fixed five percent false alarm rate.
 Carrying over 98% of last week's window still leaves a floor of 0.127. Sixty-four times the training
 data takes detection from 13% to 63%. Averaging ten customers reaches 59% for nothing, and fifty
-reach 99% — until the whole book drifting together, 0.007 here, puts a floor under that too.
+reach 99%, until the whole book drifting together, 0.007 here, puts a floor under that too.
 
 ![what moves the floor](figures/uncertainty/score_noise_levers.png)
 
@@ -543,7 +543,7 @@ how much a customer moves. Conditioning on the score is what makes the test able
 scores 0.28 overall and 0.01 inside bands of the score, against a permutation chance level of 0.08.
 The Venn-Abers width clears nothing either way. The distance to the nearest training row is the only
 production-available candidate above its own chance level once the score is held fixed, 0.12 against
-0.07, and over only the driving features 0.13 — real, and far too weak to carry a threshold: on
+0.07, and over only the driving features 0.13. That is real, and far too weak to carry a threshold: on
 held-out weeks no per-row rule beats one global threshold.
 
 ![what predicts which customers move](figures/uncertainty/score_noise_predictors.png)
@@ -744,3 +744,81 @@ shrinks from 54% to 37%. On MAE the double decomposition still beats the single 
 Per-burst contrasts: [results_ablations.csv](results/imputation/tensor_ablations/results_ablations.csv).
 Written for tensorly 0.10.0, numpy 2.5, pandas 3.1 and joblib 1.6. About an hour of CPU time, spread
 over all cores.
+
+## Feature selection
+
+| Notebook | Topic | Colab |
+|---|---|---|
+| [standalone_tests_feature_selection](notebooks/feature_selection/standalone_tests_feature_selection.ipynb) | Why a test that scores one feature at a time misses features that act only together with another, which selectors keep them, and where model-based importances fail too | [open](https://colab.research.google.com/github/firefly1248/demo-notebooks/blob/main/notebooks/feature_selection/standalone_tests_feature_selection.ipynb) |
+| [catboost_select_features](notebooks/feature_selection/catboost_select_features.ipynb) | What CatBoost's `select_features` does, checked against its source: the removal schedule, a step that removes every remaining column, and which `loss_graph` points are measured | [open](https://colab.research.google.com/github/firefly1248/demo-notebooks/blob/main/notebooks/feature_selection/catboost_select_features.ipynb) |
+| [selector_characterization](notebooks/feature_selection/selector_characterization.ipynb) | Where feature selectors work and where they break, in a factorial design over noise columns, many-level categories, correlated copies and the outcome type | [open](https://colab.research.google.com/github/firefly1248/demo-notebooks/blob/main/notebooks/feature_selection/selector_characterization.ipynb) |
+| [redundant_features](notebooks/feature_selection/redundant_features.ipynb) | What a univariate test keeps that the model does not need, which selectors drop it, and what the extra columns cost under a shift | [open](https://colab.research.google.com/github/firefly1248/demo-notebooks/blob/main/notebooks/feature_selection/redundant_features.ipynb) |
+
+### standalone_tests_feature_selection
+
+Correlation, mutual information, the F test, information value and single-feature AUC score one column
+at a time, so a feature whose effect needs a partner is invisible to them; Part 2 shows this on three
+small simulations (city and price, hour x distance, a linear suppressor). In the city and price case at
+weak joint effects, random forest impurity and CatBoost's default importance (PredictionValuesChange)
+rank city last in every seed, while permutation importance, LossFunctionChange and drop-column keep it
+in the top 2: split-based scores favor the column with more distinct values. On a pool of 196 columns
+(14 useful, 4 of them acting only in pairs, and 182 noise) a shadow-feature cutoff keeps all 14 useful
+features and about one noise column per run. Part 7 adds pair scans and cutoffs that state their error
+in advance (null importances, knockoffs, stability selection).
+
+![a feature's skill alone against its skill in the model](notebooks/feature_selection/standalone_tests_gap.png)
+
+About 4 hours 35 minutes on an Apple M4 Pro with 14 cores, most of it in Part 4. `QUICK=1` gives a
+short check run.
+
+### catboost_select_features
+
+Checked against the catboost 1.2.10 source. The number of columns removed per step shrinks
+geometrically. When the schedule has a step that removes nothing, PredictionValuesChange and
+LossFunctionChange remove every remaining column instead; ShapValues is not affected. One column per
+step triggers it whenever the first step removes 2 or more columns. The `loss_graph` points between
+refits are estimates, off by up to about 0.007 in log loss. `eval_metric` can change the removal order
+through the best iteration, a text column the selection removes still gets a share of the final
+model's importance, and a tag cost set through `Pool(feature_tags=...)` does not change the selection
+by tags.
+
+About 8 minutes on an Apple M4 Pro with 14 cores.
+
+### selector_characterization
+
+The pool of standalone_tests_feature_selection at interaction strength 0.25, in a full 2^4 factorial
+design with 3 seeds per cell: the number of noise columns, the number of levels of the categorical
+noise columns, correlated copies of two useful features, and the outcome type. Two public tables
+(Default of Credit Card Clients, Diabetes 130-US) and relabeled category codes are added. Model-X
+knockoffs and CPSS keep no noise column in any of the 48 runs. The shadow cutoff and PIMP keep about
+one noise column per run, and also 3 to 5 of the 5 copies of distance_km: they test a column against
+noise, so nothing in them rejects a copy the model uses. ShapRFECV breaks at 1,000 levels; with the
+binary outcome it keeps every categorical noise column. L1 drops from 131 to 14 noise columns of 182
+at 1,000 levels with the binary outcome, which is one step of its 10-value penalty grid. A CatBoost
+refit on the kept columns hides most of these differences.
+
+![how each factor moves the noise columns and interaction-only features each rule keeps](notebooks/feature_selection/selector_characterization_effects.png)
+
+About 20 hours on an Apple M4 Pro with 14 cores; every run is saved, so an interrupted execution
+resumes. `QUICK=1` gives a short check run.
+
+### redundant_features
+
+Three copies of a small causal graph plus 50 noise columns, in a 2 x 2 design: how strongly an
+upstream cause or a proxy tracks a direct cause, and whether the direct causes are measured with
+noise. Twelve selection rules and rankers are applied to every run, and CatBoost is refitted on each
+kept set and scored on a fresh draw and under six shifts.
+
+Nine columns depend on the outcome only through a direct cause: three causes one step upstream,
+three two steps upstream, and three proxies. The F test keeps all of them. With exact readings, a
+null built by shuffling (shadow features, PIMP) keeps about 8 of the 9 at the stronger link, against
+at most 1 on average for model-X knockoffs, and for CPSS when it is told how many columns to keep.
+There these columns gain nothing and cost under a shift at the stronger link. With noisy readings 6
+of the 9 join the Markov blanket (the smallest set of columns given which the rest say nothing more
+about the outcome), so any rule that finds the blanket gains accuracy now and loses more when the
+link to an upstream cause or a proxy breaks, and the data cannot say which way to go.
+
+![accuracy on a fresh draw against the extra cost under a shift](notebooks/feature_selection/redundant_features_shift.png)
+
+Under two hours on an Apple M4 Pro with 4 threads (`N_JOBS=4`), on a machine shared with another
+job; Part 2 takes most of it. `QUICK=1` gives a short check run.
