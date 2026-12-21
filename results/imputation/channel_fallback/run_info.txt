@@ -1,0 +1,5 @@
+notebook sha256[:12] 331c60f12d57
+synthetic False quick False tensor True
+python 3.13.12 numpy 2.5.5 pandas 3.1.2 platform macOS-27.3-arm64-arm-64bit-Mach-O
+wall time 69 s
+CONFIG {'seed': 0, 'tucker_tol': 0, 'tucker_iter': 1000, 'cp_tol': 1e-08, 'cp_iter': 1000, 'identity_tol': 1e-05, 'b3_channels': 48, 'b3_bursts_per_channel': 4, 'b3_burst_hours': (8, 17), 'b3_frame_weeks': (3, 7), 'fb_order': 24, 'b3_primary': ('double_tk', 'single_tk', 7), 'b3_band': 10.0, 'b2_channels': 24, 'b2_windows': 6, 'b2_weeks': 7, 'b2_draws': 4, 'b2_drop': 5, 'b2_block_hours': 24, 'b2_history': (0.9, 0.2), 'b2_ranks': (4, 7, 7, 4), 'b2_ridge_alpha': 1.0, 'b2_primary': ('tensor_4d', 'ridge', 0.2), 'b2_band': 5.0, 'n_boot': 4000}
